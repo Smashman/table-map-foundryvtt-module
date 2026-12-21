@@ -1,9 +1,8 @@
 import commonjs from '@rollup/plugin-commonjs';
 import typescript from '@rollup/plugin-typescript';
-import scss from 'rollup-plugin-scss';
 import copy, { Target } from 'rollup-plugin-copy';
 import { defineConfig } from 'rollup';
-import { terser } from 'rollup-plugin-terser';
+import terser from '@rollup/plugin-terser';
 import replace from '@rollup/plugin-replace';
 import { cleandir } from 'rollup-plugin-cleandir';
 
@@ -11,7 +10,7 @@ const prod = process.env.NODE_ENV === 'production';
 
 const copyTargets: Target[] = [
   { src: './module.json', dest: './dist' },
-  { src: './templates', dest: './dist' },
+  { src: './css/style.css', dest: './dist', rename: () => 'table-map.css' },
 ];
 
 const plugins = [
@@ -22,8 +21,7 @@ const plugins = [
   }),
   commonjs(),
   typescript(),
-  scss(),
-  copy({ targets: copyTargets, copyOnce: true }),
+  copy({ targets: copyTargets }),
 ];
 
 if (prod) {

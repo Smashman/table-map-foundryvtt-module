@@ -5,12 +5,18 @@ export const enum ModuleSettings {
   UserID = 'userId',
   DiagonalSize = 'diagonalSize',
   DPIOverride = 'dpiOverride',
+  GMDisplayControl = 'gmDisplayControl',
 }
 
-export const settingsData: {
-  [key in ModuleSettings]: ClientSettings.PartialSettingConfig<
-    ClientSettings.Values[`${typeof MODULE_NAME}.${key}`]
+type SettingData<T extends ModuleSettings> =
+  foundry.helpers.ClientSettings.RegisterData<
+    foundry.helpers.ClientSettings.Type,
+    typeof MODULE_NAME,
+    T
   >;
+
+export const settingsData: {
+  [key in ModuleSettings]: SettingData<key>;
 } = {
   [ModuleSettings.UserID]: {
     name: 'Display User',
@@ -36,13 +42,19 @@ export const settingsData: {
     default: null,
     config: true,
   },
+  [ModuleSettings.GMDisplayControl]: {
+    name: 'Allow GM to control the display',
+    hint: "Lets the GM's pan and scale hotkeys move the display user's map. Requires the socketlib module. Hotkeys pressed on the display itself always work.",
+    scope: 'world',
+    type: Boolean,
+    default: true,
+    config: true,
+  },
 };
 
 export const registerSetting = <T extends ModuleSettings>(
   settingName: T,
-  data?: ClientSettings.PartialSettingConfig<
-    ClientSettings.Values[`${typeof MODULE_NAME}.${T}`]
-  >
+  data?: SettingData<T>
 ): void => {
   if (!data) {
     data = { ...settingsData[settingName] };

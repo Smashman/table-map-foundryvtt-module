@@ -1,7 +1,8 @@
-import '../scss/style.scss';
 import { MODULE_NAME } from './constants';
 import { debug } from './helpers';
 import TableMap from './TableMap';
+
+export type SceneId = string | null;
 
 let tableMap: TableMap;
 let socket: SocketlibSocket;
@@ -13,12 +14,18 @@ Hooks.once('init', () => {
 
 Hooks.once('canvasInit', () => {
   debug('canvasInit');
-  tableMap.canvasInit();
+  tableMap.setup();
 });
 
 Hooks.on('canvasReady', () => {
   debug('canvasReady');
-  tableMap.panToCentre(false, true);
+  tableMap.setup();
+  tableMap.canvasChange();
+});
+
+Hooks.once('ready', () => {
+  debug('ready');
+  tableMap.setup();
 });
 
 Hooks.once('socketlib.ready', () => {

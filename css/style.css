@@ -1,0 +1,5 @@
+.table-map-active #ui-left,
+.table-map-active #ui-right,
+.table-map-active #ui-middle {
+  display: none;
+}

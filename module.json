@@ -8,10 +8,10 @@
       "discord": "Smashman#1364"
     }
   ],
-  "version": "2.2.1",
+  "version": "2.3.0",
   "compatibility": {
     "minimum": 11,
-    "verified": 12
+    "verified": 14
   },
   "scripts": ["./table-map.js"],
   "styles": ["./table-map.css"],
@@ -21,14 +21,14 @@
       {
         "id": "socketlib",
         "compatibility": {
-          "verified": "1.1.0"
+          "verified": "1.1.3"
         }
       }
     ]
   },
   "url": "https://github.com/Smashman/table-map-foundryvtt-module.git",
   "manifest": "https://github.com/Smashman/table-map-foundryvtt-module/releases/latest/download/module.json",
-  "download": "https://github.com/Smashman/table-map-foundryvtt-module/releases/download/2.2.1/table-map-foundryvtt-module_2.2.1.zip",
+  "download": "https://github.com/Smashman/table-map-foundryvtt-module/releases/download/2.3.0/table-map-foundryvtt-module_2.3.0.zip",
   "license": "https://github.com/Smashman/table-map-foundryvtt-module/blob/master/LICENSE",
   "readme": "https://github.com/Smashman/table-map-foundryvtt-module/blob/master/README.md",
   "bugs": "https://github.com/Smashman/table-map-foundryvtt-module/issues"

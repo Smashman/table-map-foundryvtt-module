@@ -9,7 +9,12 @@ export const enum ModuleKeybinds {
   ToggleUI = 'toggleUi',
 }
 
-const keybindData: { [key in ModuleKeybinds]: KeybindingActionConfig } = {
+type KeybindConfig =
+  foundry.helpers.interaction.ClientKeybindings.KeybindingActionConfig;
+type KeybindContext =
+  foundry.helpers.interaction.KeyboardManager.KeyboardEventContext;
+
+const keybindData: { [key in ModuleKeybinds]: KeybindConfig } = {
   [ModuleKeybinds.PanToCursor]: {
     name: 'Pan to cursor',
     hint: 'Pans and scales the map to your current cursor position for the display user',
@@ -39,9 +44,9 @@ const keybindData: { [key in ModuleKeybinds]: KeybindingActionConfig } = {
 
 export const registerKeybind = <T extends ModuleKeybinds>(
   keybindName: T,
-  onDown: (ctx: KeyboardEventContext) => boolean | void
+  onDown: (ctx: KeybindContext) => boolean | void
 ): void => {
-  const data: KeybindingActionConfig = { ...keybindData[keybindName], onDown };
+  const data: KeybindConfig = { ...keybindData[keybindName], onDown };
   debug(`Registering keybind '${keybindName}'`);
   getGame().keybindings.register(MODULE_NAME, keybindName, data);
 };

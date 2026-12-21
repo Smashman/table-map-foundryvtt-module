@@ -1,4 +1,5 @@
 import { debug, getGame, log, logError } from './helpers';
+import type { SceneId } from './module';
 import TableMap from './TableMap';
 
 export const enum SocketFunctions {
@@ -37,15 +38,16 @@ export class TableMapSocket {
     debug('Registering socket functions');
     this.registerSocketFunction(
       SocketFunctions.PanToCursor,
-      (x: number, y: number) => {
-        this.tableMap.panAndScale(x, y, true);
-      }
+      (sceneId: SceneId, x: number, y: number) =>
+        this.tableMap.panToCursor(sceneId, x, y)
     );
-    this.registerSocketFunction(SocketFunctions.PanToCentre, () =>
-      this.tableMap.panToCentre()
+    this.registerSocketFunction(
+      SocketFunctions.PanToCentre,
+      (sceneId: SceneId) => this.tableMap.panToCentre(sceneId)
     );
-    this.registerSocketFunction(SocketFunctions.ShowEntireMap, () =>
-      this.tableMap.showEntireMap()
+    this.registerSocketFunction(
+      SocketFunctions.ShowEntireMap,
+      (sceneId: SceneId) => this.tableMap.showEntireMap(sceneId)
     );
   }
 
@@ -58,14 +60,14 @@ export class TableMapSocket {
   }
 
   socketFunctions = {
-    [SocketFunctions.PanToCentre]: () => {
-      this.tryToExecuteAsUser(SocketFunctions.PanToCentre);
+    [SocketFunctions.PanToCentre]: (sceneId: SceneId) => {
+      this.tryToExecuteAsUser(SocketFunctions.PanToCentre, sceneId);
     },
-    [SocketFunctions.PanToCursor]: (x: number, y: number) => {
-      this.tryToExecuteAsUser(SocketFunctions.PanToCursor, x, y);
+    [SocketFunctions.PanToCursor]: (sceneId: SceneId, x: number, y: number) => {
+      this.tryToExecuteAsUser(SocketFunctions.PanToCursor, sceneId, x, y);
     },
-    [SocketFunctions.ShowEntireMap]: () => {
-      this.tryToExecuteAsUser(SocketFunctions.ShowEntireMap);
+    [SocketFunctions.ShowEntireMap]: (sceneId: SceneId) => {
+      this.tryToExecuteAsUser(SocketFunctions.ShowEntireMap, sceneId);
     },
   } satisfies {
     [key in SocketFunctions]: (...params: never) => void;
@@ -73,7 +75,6 @@ export class TableMapSocket {
 
   async tryToExecuteAsUser(functionName: SocketFunctions, ...params: any[]) {
     if (!this.displayUserId) {
-      logError('Define a display user');
       return;
     }
     if (getGame().userId === this.displayUserId) {

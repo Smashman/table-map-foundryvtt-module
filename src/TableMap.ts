@@ -1,7 +1,7 @@
-import { AnimatedPanView } from '@league-of-foundry-developers/foundry-vtt-types/src/foundry/client/pixi/board';
 import { CLASS_NAME, DEBUG_MODE } from './constants';
 import { logError, getCanvas, getGame, debug, log } from './helpers';
 import { ModuleKeybinds, registerKeybind } from './keybinds';
+import type { SceneId } from './module';
 import {
   getSetting,
   ModuleSettings,
@@ -14,7 +14,12 @@ class TableMap {
   displayUserId: string | null = null;
   diagonalSize: number | null = null;
   dpiOverride: number | null = null;
+  gmDisplayControl: boolean = true;
   socket: TableMapSocket;
+  private isSetUp = false;
+  private lastView:
+    | { sceneId: SceneId; size: number; width: number; height: number }
+    | undefined;
 
   constructor(socket?: SocketlibSocket) {
     log(`TableMap initialising${DEBUG_MODE ? ' - Debug' : ''}`);
@@ -22,11 +27,20 @@ class TableMap {
     this.registerKeybinds();
   }
 
-  canvasInit(): void {
+  /**
+   * Needs `game.users`, so cannot run on init or setup. Called from several
+   * hooks as canvasInit does not always run; only the first call has an effect.
+   */
+  setup(): void {
+    if (this.isSetUp) {
+      return;
+    }
+    this.isSetUp = true;
     this.registerSettings();
     this.displayUserId = getSetting(ModuleSettings.UserID);
     this.diagonalSize = getSetting(ModuleSettings.DiagonalSize);
     this.dpiOverride = getSetting(ModuleSettings.DPIOverride);
+    this.gmDisplayControl = getSetting(ModuleSettings.GMDisplayControl);
     this.runForDisplayUserOnly(() => debug('Current user is the Display User'));
     this.hideUI();
   }
@@ -42,12 +56,15 @@ class TableMap {
   registerKeybinds(): void {
     registerKeybind(
       ModuleKeybinds.PanToCentre,
-      this.panToCentre.bind(this, true, false)
+      this.panToCentreCommand.bind(this)
     );
-    registerKeybind(ModuleKeybinds.PanToCursor, this.panToCursor.bind(this));
+    registerKeybind(
+      ModuleKeybinds.PanToCursor,
+      this.panToCursorCommand.bind(this)
+    );
     registerKeybind(
       ModuleKeybinds.ShowEntireMap,
-      this.showEntireMap.bind(this)
+      this.showEntireMapCommand.bind(this)
     );
     registerKeybind(
       ModuleKeybinds.Fullscreen,
@@ -58,7 +75,7 @@ class TableMap {
 
   registerSettings(): void {
     const choices: Record<string, string> = getGame().users!.reduce(
-      (prev, user) => {
+      (prev: Record<string, string>, user) => {
         if (user.isGM) {
           return { ...prev };
         }
@@ -72,12 +89,20 @@ class TableMap {
     registerSetting(ModuleSettings.UserID, userIdData);
     registerSetting(ModuleSettings.DiagonalSize);
     registerSetting(ModuleSettings.DPIOverride);
+    registerSetting(ModuleSettings.GMDisplayControl);
   }
 
   updateSetting(_setting: Setting): void {
+    const wasDisplayUser = this.isDisplayUser;
+
     this.displayUserId = getSetting(ModuleSettings.UserID);
     this.diagonalSize = getSetting(ModuleSettings.DiagonalSize);
     this.dpiOverride = getSetting(ModuleSettings.DPIOverride);
+    this.gmDisplayControl = getSetting(ModuleSettings.GMDisplayControl);
+
+    if (wasDisplayUser !== this.isDisplayUser) {
+      document.body.classList.toggle(CLASS_NAME, this.isDisplayUser);
+    }
   }
 
   runForDisplayUserOnly(fn: Function): void {
@@ -185,7 +210,7 @@ class TableMap {
         const dpi =
           this.dpiOverride ||
           this.calculateDPI(width, height, this.diagonalSize);
-        const panOptions: AnimatedPanView = {
+        const panOptions: foundry.canvas.Canvas.AnimatePanOptions = {
           x: clampedPosition.x,
           y: clampedPosition.y,
           scale: dpi / dimensions.size,
@@ -198,16 +223,23 @@ class TableMap {
     });
   }
 
-  panToCentre(animate: boolean = true, canvasReady: boolean = false): void {
+  panToCentreCommand(): void {
     const canvas = getCanvas();
-    const dimensions = canvas.dimensions;
+    const sceneId = canvas.scene!.id;
 
-    if (!canvasReady) {
-      this.runForGMOnly(() => {
-        this.socket.socketFunctions[SocketFunctions.PanToCentre]();
-      });
+    this.runForGMOnly(() => {
+      if (this.gmDisplayControl) {
+        this.socket.socketFunctions[SocketFunctions.PanToCentre](sceneId);
+      }
+    });
+    this.panToCentre(sceneId);
+  }
+  panToCentre(sceneId: SceneId, animate: boolean = true): void {
+    const canvas = getCanvas();
+    if (canvas.scene!.id !== sceneId) {
+      return;
     }
-
+    const dimensions = canvas.dimensions;
     this.runForDisplayUserOnly(() => {
       if (dimensions) {
         const x = dimensions.width / 2;
@@ -220,28 +252,50 @@ class TableMap {
     });
   }
 
-  panToCursor(): void {
+  panToCursorCommand(): void {
     const canvas = getCanvas();
+    const sceneId = canvas.scene!.id;
     const mousePosition = canvas.mousePosition;
 
     debug('Pan to cursor', { mousePosition });
 
     this.runForGMOnly(() => {
-      this.socket.socketFunctions[SocketFunctions.PanToCursor](
-        mousePosition.x,
-        mousePosition.y
-      );
+      if (this.gmDisplayControl) {
+        this.socket.socketFunctions[SocketFunctions.PanToCursor](
+          sceneId,
+          mousePosition.x,
+          mousePosition.y
+        );
+      }
     });
 
-    this.panAndScale(mousePosition.x, mousePosition.y);
+    this.panToCursor(sceneId, mousePosition.x, mousePosition.y);
+  }
+  panToCursor(sceneId: SceneId, positionX: number, positionY: number): void {
+    const canvas = getCanvas();
+    if (canvas.scene!.id !== sceneId) {
+      return;
+    }
+    this.panAndScale(positionX, positionY);
   }
 
-  showEntireMap(): void {
+  showEntireMapCommand(): void {
     debug('Show entire map');
+    const canvas = getCanvas();
+    const sceneId = canvas.scene!.id;
 
     this.runForGMOnly(() => {
-      this.socket.socketFunctions[SocketFunctions.ShowEntireMap]();
+      if (this.gmDisplayControl) {
+        this.socket.socketFunctions[SocketFunctions.ShowEntireMap](sceneId);
+      }
     });
+    this.showEntireMap(sceneId);
+  }
+  showEntireMap(sceneId: SceneId): void {
+    const canvas = getCanvas();
+    if (canvas.scene!.id !== sceneId) {
+      return;
+    }
 
     this.runForDisplayUserOnly(() => {
       const canvas = getCanvas();
@@ -253,7 +307,7 @@ class TableMap {
 
         debug('Scale', { scaleX, scaleY });
 
-        const panOptions: AnimatedPanView = {
+        const panOptions: foundry.canvas.Canvas.AnimatePanOptions = {
           x: dimensions.width / 2,
           y: dimensions.height / 2,
           scale: Math.min(scaleX, scaleY),
@@ -273,6 +327,27 @@ class TableMap {
         }
       }
     });
+  }
+
+  canvasChange(): void {
+    const canvas = getCanvas();
+    const { size, width, height } = canvas.dimensions!;
+    const newView = {
+      sceneId: canvas.scene!.id,
+      size,
+      width,
+      height,
+    };
+    if (
+      newView.sceneId === this.lastView?.sceneId &&
+      newView.size === this.lastView?.size &&
+      newView.width === this.lastView?.width &&
+      newView.height === this.lastView?.height
+    ) {
+      return;
+    }
+    this.panToCentre(newView.sceneId, false);
+    this.lastView = newView;
   }
 }
 

@@ -1,14 +1,14 @@
 import { DEBUG_MODE } from './constants';
 
-export const getGame = (): Game => {
-  if (!(game instanceof Game)) {
+export const getGame = () => {
+  if (!game?.keybindings) {
     throw new Error('game is not initialized yet!');
   }
   return game;
 };
 
-export const getCanvas = (): Canvas => {
-  if (!(canvas instanceof Canvas) || !canvas.ready) {
+export const getCanvas = (): foundry.canvas.Canvas => {
+  if (!canvas?.ready) {
     throw new Error('canvas is not initialized yet!');
   }
   return canvas;
